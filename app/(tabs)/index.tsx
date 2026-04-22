@@ -44,7 +44,7 @@ const SEARCH_DATA = [
   { id: 'c3', category: 'Event', title: 'Terrace Garden Workshop', subtitle: '12 registered • Koramangala', tag: 'Event', tagBg: 'rgba(140,245,228,0.3)', tagColor: '#00201c' },
 ];
 
-const INITIAL_RECENT = ['Ride to Whitefield', 'Drill near HSR', 'Cubbon Park'];
+const INITIAL_RECENT = ['Ride to Whitefield', 'Drill near HSR', 'Cubbon Park','vedant ki wedding'];
 
 const CATEGORY_ICONS: Record<string, string> = {
   Ride: '🚗',
