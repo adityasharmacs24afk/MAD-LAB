@@ -82,7 +82,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Namma Home',
+          title: 'Home',
           tabBarIcon: ({ color }) => <HomeIcon color={color} />,
           tabBarActiveTintColor: '#064e3b',
           tabBarActiveBackgroundColor: '#d1fae5',

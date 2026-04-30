@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,11 +11,12 @@ import {
   FlatList,
   Keyboard,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Animated, {
+import {
   useSharedValue,
   useAnimatedReaction,
   withTiming,
@@ -23,28 +24,13 @@ import Animated, {
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
-import { Colors, Spacing, Radius, FontSize } from '../../constants/theme';
+import { Colors } from '../../constants/theme';
+import { fetchActivities, fetchSearchItems, getCurrentImpact, getCurrentProfile, profileDisplayName, type ActivityItem, type Profile, type SearchItem } from '../../lib/api';
+import CreateShareModal from '../../components/CreateShareModal';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
-// ─── Search Data ────────────────────────────────────────────────────────────
-const SEARCH_DATA = [
-  { id: 'r1', category: 'Ride', title: 'Co-Ride to Whitefield', subtitle: 'Tanushri S. • Available now', tag: 'Co-Ride', tagBg: 'rgba(127,197,253,0.2)', tagColor: '#006496' },
-  { id: 'r2', category: 'Ride', title: 'Carpool to Electronic City', subtitle: 'Meera K. • 08:45 AM', tag: 'Co-Ride', tagBg: 'rgba(127,197,253,0.2)', tagColor: '#006496' },
-  { id: 'r3', category: 'Ride', title: 'Pool to Indiranagar', subtitle: 'Alok GS. • 3 seats left', tag: 'Co-Ride', tagBg: 'rgba(127,197,253,0.2)', tagColor: '#006496' },
-  { id: 'r4', category: 'Ride', title: 'Shared cab to Koramangala', subtitle: 'Vedant M. • 9:00 AM', tag: 'Co-Ride', tagBg: 'rgba(127,197,253,0.2)', tagColor: '#006496' },
-  { id: 'r5', category: 'Ride', title: 'Ride to MG Road', subtitle: 'Priya R. • Today 7:30 AM', tag: 'Co-Ride', tagBg: 'rgba(127,197,253,0.2)', tagColor: '#006496' },
-  { id: 't1', category: 'Tool', title: 'Power Drill – Bosch', subtitle: 'Rahul K. • 0.8 km away', tag: 'Tool Share', tagBg: 'rgba(73,123,9,0.2)', tagColor: '#366000' },
-  { id: 't2', category: 'Tool', title: 'Pressure Washer', subtitle: 'Ananya R. • Available', tag: 'Tool Share', tagBg: 'rgba(73,123,9,0.2)', tagColor: '#366000' },
-  { id: 't3', category: 'Tool', title: 'Ladder – 6ft', subtitle: 'Sundar P. • 1.2 km away', tag: 'Tool Share', tagBg: 'rgba(73,123,9,0.2)', tagColor: '#366000' },
-  { id: 't4', category: 'Tool', title: 'Lawn Mower', subtitle: 'Krishna B. • 0.5 km away', tag: 'Tool Share', tagBg: 'rgba(73,123,9,0.2)', tagColor: '#366000' },
-  { id: 't5', category: 'Tool', title: 'Paint Roller Set', subtitle: 'Divya S. • Available', tag: 'Tool Share', tagBg: 'rgba(73,123,9,0.2)', tagColor: '#366000' },
-  { id: 'c1', category: 'Event', title: 'Cubbon Park Clean-up', subtitle: '24 neighbors joined • 4.5 km', tag: 'Event', tagBg: 'rgba(140,245,228,0.3)', tagColor: '#00201c' },
-  { id: 'c2', category: 'Event', title: 'HSR Layout Cleanup Drive', subtitle: 'Tomorrow 7 AM • 0.3 km', tag: 'Event', tagBg: 'rgba(140,245,228,0.3)', tagColor: '#00201c' },
-  { id: 'c3', category: 'Event', title: 'Terrace Garden Workshop', subtitle: '12 registered • Koramangala', tag: 'Event', tagBg: 'rgba(140,245,228,0.3)', tagColor: '#00201c' },
-];
-
-const INITIAL_RECENT = ['Ride to Whitefield', 'Drill near HSR', 'Cubbon Park','vedant ki wedding'];
+const INITIAL_RECENT: string[] = [];
 
 const CATEGORY_ICONS: Record<string, string> = {
   Ride: '🚗',
@@ -90,10 +76,44 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(INITIAL_RECENT);
+  const [searchData, setSearchData] = useState<SearchItem[]>([]);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [impact, setImpact] = useState<any>(null);
+  const [createVisible, setCreateVisible] = useState(false);
+
+  const loadHomeData = useCallback(async () => {
+    const [items, profileRow, impactRow, activityRows] = await Promise.all([
+      fetchSearchItems(),
+      getCurrentProfile(),
+      getCurrentImpact(),
+      fetchActivities(),
+    ]);
+    setSearchData(items);
+    setProfile(profileRow);
+    setImpact(impactRow);
+    setActivities(activityRows);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    loadHomeData()
+      .then(() => {
+        if (!mounted) return;
+      })
+      .catch((error) => {
+        Alert.alert('Could not load home data', error instanceof Error ? error.message : 'Please try again.');
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [loadHomeData]);
 
   // ─── Counter animation state ─────────────────────────────────────────────
-  const co2Counter = useCounterAnimation(124, 0);
-  const waterCounter = useCounterAnimation(420, 180);
+  const co2Counter = useCounterAnimation(Math.round(Number(impact?.carbon_saved ?? 0)), 0);
+  const waterCounter = useCounterAnimation(Math.round(Number(impact?.water_saved ?? 0)), 180);
   const hasAnimatedRef = useRef(false);
 
   // Track bento section position and scroll offset
@@ -126,7 +146,7 @@ export default function HomeScreen() {
   const isOverlayVisible = focused;
 
   const filteredResults = query.trim().length > 0
-    ? SEARCH_DATA.filter(
+    ? searchData.filter(
         (item) =>
           item.title.toLowerCase().includes(query.toLowerCase()) ||
           item.subtitle.toLowerCase().includes(query.toLowerCase()) ||
@@ -172,14 +192,14 @@ export default function HomeScreen() {
         <View style={styles.headerLeft}>
           <View style={styles.avatarBorder}>
             <Image
-              source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/b117e6a3283d05781cdb00ec910eb9c43edccf2a.jpg' }}
+              source={{ uri: profile?.avatar_url || 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/b117e6a3283d05781cdb00ec910eb9c43edccf2a.jpg' }}
               style={styles.avatarImg}
               contentFit="cover"
             />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.headerGreeting}>Namaskara,</Text>
-            <Text style={styles.headerName}>Aditya Sharma</Text>
+            <Text style={styles.headerName}>{profileDisplayName(profile)}</Text>
           </View>
         </View>
         <Pressable style={styles.notifBtn}>
@@ -340,7 +360,7 @@ export default function HomeScreen() {
         <View style={styles.heroSection}>
           <Text style={styles.heroText}>
             <Text style={styles.heroRegular}>{'Better things\nhappen\n'}</Text>
-            <Text style={styles.heroHighlight}>{'when Bengaluru\nunites.'}</Text>
+            <Text style={styles.heroHighlight}>{'when neighbors\nunite.'}</Text>
           </Text>
 
           <Pressable
@@ -365,10 +385,10 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* Bengaluru Essentials Section */}
+        {/* Essentials Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Bengaluru Essentials</Text>
+            <Text style={styles.sectionTitle}>Community Essentials</Text>
             <TouchableOpacity>
               <Text style={styles.viewAllBtn}>View All</Text>
             </TouchableOpacity>
@@ -392,7 +412,7 @@ export default function HomeScreen() {
                 />
               </View>
               <View style={styles.cardBadge}>
-                <Text style={[styles.cardBadgeText, { color: '#00517b' }]}>Namma Choice</Text>
+                <Text style={[styles.cardBadgeText, { color: '#00517b' }]}>Shared Route</Text>
               </View>
               <Text style={[styles.cardTitle, { color: '#00517b' }]}>Co-Ride</Text>
               <Text style={[styles.cardDesc, { color: '#00517b' }]}>
@@ -463,13 +483,13 @@ export default function HomeScreen() {
               <Text style={styles.bentoLabel}>Water Saved</Text>
             </View>
 
-            {/* Namma Hero Badge */}
+            {/* Community Badge */}
             <View style={[styles.bentoDark, { width: '100%' }]}>
               <View style={styles.bentoDarkContent}>
                 <Text style={styles.bentoDarkMilestone}>Verified Milestone</Text>
-                <Text style={styles.bentoDarkTitle}>Namma Hero Badge</Text>
+                <Text style={styles.bentoDarkTitle}>Community Hero Badge</Text>
                 <Text style={styles.bentoDarkDesc}>
-                  {'Top 5% sustainable neighbor in HSR\nLayout.'}
+                  {'Sustainable activity updates from your profile.'}
                 </Text>
               </View>
               <View style={styles.bentoDarkBadge}>
@@ -488,77 +508,43 @@ export default function HomeScreen() {
           <Text style={styles.sectionTitle}>{"What's happening nearby?"}</Text>
 
           <View style={styles.activityList}>
-            {/* Activity 1 */}
-            <View style={styles.activityCard}>
-              <Image
-                source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/e461dea91dc30ecc998b8c51f9d1e2d6d8b72ba2.jpg' }}
-                style={styles.activityAvatar}
-                contentFit="cover"
-              />
-              <View style={styles.activityContent}>
-                <Text style={styles.activityText}>
-                  <Text style={{ fontWeight: '700' }}>Tanushri Sharma</Text>
-                  <Text style={{ fontWeight: '400' }}>{' offered a ride to '}</Text>
-                  <Text style={{ fontWeight: '700' }}>Whitefield</Text>
-                </Text>
-                <Text style={styles.activityMeta}>2 mins ago • 1.2 km away</Text>
-                <View style={[styles.activityBadge, { backgroundColor: 'rgba(127,197,253,0.2)' }]}>
-                  <Text style={[styles.activityBadgeText, { color: '#006496' }]}>Available</Text>
+            {activities.map((item) => (
+              <View key={item.id} style={styles.activityCard}>
+                {item.avatar ? (
+                  <Image source={{ uri: item.avatar }} style={styles.activityAvatar} contentFit="cover" />
+                ) : (
+                  <View style={[styles.activityAvatar, styles.activityAvatarFallback]}>
+                    <Text style={styles.activityAvatarInitial}>{item.name.charAt(0).toUpperCase()}</Text>
+                  </View>
+                )}
+                <View style={styles.activityContent}>
+                  <Text style={styles.activityText}>
+                    <Text style={{ fontWeight: '700' }}>{item.name}</Text>
+                    <Text style={{ fontWeight: '400' }}>{` ${item.action} `}</Text>
+                    <Text style={{ fontWeight: '700' }}>{item.target}</Text>
+                  </Text>
+                  <Text style={styles.activityMeta}>{item.meta}</Text>
+                  <View style={[styles.activityBadge, { backgroundColor: item.badgeBg }]}>
+                    <Text style={[styles.activityBadgeText, { color: item.badgeColor }]}>{item.badge}</Text>
+                  </View>
                 </View>
               </View>
-            </View>
-
-            {/* Activity 2 */}
-            <View style={styles.activityCard}>
-              <Image
-                source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/dd3f4905a046bdbdf2e67f0d5c6970a2042ea866.jpg' }}
-                style={styles.activityAvatar}
-                contentFit="cover"
-              />
-              <View style={styles.activityContent}>
-                <Text style={styles.activityText}>
-                  <Text style={{ fontWeight: '700' }}>Ananya Rao</Text>
-                  <Text style={{ fontWeight: '400' }}>{' started a '}</Text>
-                  <Text style={{ fontWeight: '700' }}>Cubbon Park Clean-up</Text>
-                </Text>
-                <Text style={styles.activityMeta}>1 hour ago • 4.5 km away</Text>
-                <View style={styles.activityJoined}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:100.png' }}
-                    style={{ width: 12.8, height: 9.3 }}
-                    contentFit="contain"
-                  />
-                  <Text style={styles.activityJoinedText}>24 neighbors joined</Text>
+            ))}
+            {activities.length === 0 ? (
+              <View style={styles.activityCard}>
+                <View style={styles.activityContent}>
+                  <Text style={styles.activityText}>No activity yet</Text>
+                  <Text style={styles.activityMeta}>Create a ride, item, or event to start the feed.</Text>
                 </View>
               </View>
-            </View>
-
-            {/* Activity 3 */}
-            <View style={styles.activityCard}>
-              <Image
-                source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/508e1eac784cd2ff946c6961f1250c54fb0960df.jpg' }}
-                style={styles.activityAvatar}
-                contentFit="cover"
-              />
-              <View style={styles.activityContent}>
-                <Text style={styles.activityText}>
-                  <Text style={{ fontWeight: '700' }}>Rahul Krishnan</Text>
-                  <Text style={{ fontWeight: '400' }}>{' shared a '}</Text>
-                  <Text style={{ fontWeight: '700' }}>Pressure Washer</Text>
-                </Text>
-                <Text style={styles.activityMeta}>15 mins ago • 0.8 km away</Text>
-                <View style={[styles.activityBadge, { backgroundColor: 'rgba(73,123,9,0.2)' }]}>
-                  <Text style={[styles.activityBadgeText, { color: '#366000' }]}>Completed</Text>
-                </View>
-              </View>
-            </View>
+            ) : null}
           </View>
         </View>
       </ScrollView>
 
       {/* FAB */}
       {!isOverlayVisible ? (
-        <Pressable style={[styles.fab, { bottom: insets.bottom + 90 }]}>
+        <Pressable style={[styles.fab, { bottom: insets.bottom + 90 }]} onPress={() => setCreateVisible(true)}>
           <Image
             source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:118.png' }}
             style={{ width: 17.5, height: 17.5 }}
@@ -566,6 +552,12 @@ export default function HomeScreen() {
           />
         </Pressable>
       ) : null}
+
+      <CreateShareModal
+        visible={createVisible}
+        onClose={() => setCreateVisible(false)}
+        onCreated={loadHomeData}
+      />
     </View>
   );
 }
@@ -1127,6 +1119,16 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
   },
+  activityAvatarFallback: {
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityAvatarInitial: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.white,
+  },
   activityContent: {
     flex: 1,
     gap: 4,
@@ -1188,3 +1190,4 @@ const styles = StyleSheet.create({
     }),
   },
 });
+

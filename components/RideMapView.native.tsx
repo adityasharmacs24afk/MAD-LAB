@@ -3,11 +3,11 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { Colors } from '../constants/theme';
 
-// Fixed Bengaluru coordinates for the demo route
+// Fallback route coordinates for native map rendering.
 const STOPS = [
-  { latitude: 12.9347, longitude: 77.6205 }, // Koramangala
-  { latitude: 12.9082, longitude: 77.6476 }, // HSR Layout (midpoint pickup)
-  { latitude: 12.8399, longitude: 77.677 },  // Electronic City
+  { latitude: 12.97, longitude: 77.59 },
+  { latitude: 12.94, longitude: 77.61 },
+  { latitude: 12.91, longitude: 77.64 },
 ];
 
 const MID_REGION = {
@@ -59,7 +59,7 @@ export default function RideMapView({ departure, arrival, departureTime, arrival
           </View>
         </Marker>
 
-        {/* HSR Layout midpoint — amber dot */}
+        {/* Midpoint */}
         <Marker coordinate={STOPS[1]} anchor={{ x: 0.5, y: 0.5 }}>
           <View style={styles.midDotWrap}>
             <View style={styles.midDot} />
@@ -87,7 +87,7 @@ export default function RideMapView({ departure, arrival, departureTime, arrival
         <View style={styles.labelConnector}>
           <View style={styles.connectorLine} />
           <View style={[styles.connectorDot, { backgroundColor: '#f59e0b' }]} />
-          <Text style={styles.connectorLabel}>HSR{'\n'}Pickup</Text>
+          <Text style={styles.connectorLabel}>Pickup</Text>
           <View style={styles.connectorLine} />
         </View>
 

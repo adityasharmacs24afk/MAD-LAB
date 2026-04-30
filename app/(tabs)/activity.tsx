@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,76 +6,37 @@ import {
   StyleSheet,
   Pressable,
   Platform,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/theme';
+import { fetchActivities, type ActivityItem } from '../../lib/api';
 
-const activities = [
-  {
-    id: '1',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/e461dea91dc30ecc998b8c51f9d1e2d6d8b72ba2.jpg',
-    name: 'Tanushri Sharma',
-    action: 'offered a ride to',
-    target: 'Whitefield',
-    meta: '2 mins ago • 1.2 km away',
-    badge: 'Available',
-    badgeBg: 'rgba(127,197,253,0.2)',
-    badgeColor: '#006496',
-    type: 'ride',
-  },
-  {
-    id: '2',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/dd3f4905a046bdbdf2e67f0d5c6970a2042ea866.jpg',
-    name: 'Ananya Rao',
-    action: 'started a',
-    target: 'Cubbon Park Clean-up',
-    meta: '1 hour ago • 4.5 km away',
-    badge: '24 joined',
-    badgeBg: 'rgba(0,97,86,0.1)',
-    badgeColor: Colors.primary,
-    type: 'event',
-  },
-  {
-    id: '3',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/508e1eac784cd2ff946c6961f1250c54fb0960df.jpg',
-    name: 'Rahul Krishnan',
-    action: 'shared a',
-    target: 'Pressure Washer',
-    meta: '15 mins ago • 0.8 km away',
-    badge: 'Completed',
-    badgeBg: 'rgba(73,123,9,0.2)',
-    badgeColor: '#366000',
-    type: 'tool',
-  },
-  {
-    id: '4',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/b117e6a3283d05781cdb00ec910eb9c43edccf2a.jpg',
-    name: 'Aditya Sharma',
-    action: 'joined the',
-    target: 'HSR Layout Cleanup',
-    meta: '3 hours ago • 0.3 km away',
-    badge: 'Joined',
-    badgeBg: 'rgba(140,245,228,0.3)',
-    badgeColor: '#00201c',
-    type: 'event',
-  },
-  {
-    id: '5',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/a5a155c18c79b188e905538f4a83210ff81e2593.jpg',
-    name: 'Alok GS.',
-    action: 'offered a carpool to',
-    target: 'Electronic City',
-    meta: '5 hours ago • 2.1 km away',
-    badge: 'Available',
-    badgeBg: 'rgba(127,197,253,0.2)',
-    badgeColor: '#006496',
-    type: 'ride',
-  },
-];
 
 export default function ActivityScreen() {
   const insets = useSafeAreaInsets();
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+
+    fetchActivities()
+      .then((rows) => {
+        if (mounted) setActivities(rows);
+      })
+      .catch((error) => {
+        Alert.alert('Could not load activity', error instanceof Error ? error.message : 'Please try again.');
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -151,6 +112,14 @@ export default function ActivityScreen() {
               </View>
             </View>
           ))}
+          {!loading && activities.length === 0 ? (
+            <View style={styles.activityCard}>
+              <View style={styles.activityContent}>
+                <Text style={styles.activityText}>No activity yet</Text>
+                <Text style={styles.activityMeta}>Rows from activity_feed will appear here.</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
 
         {/* Load more */}
@@ -323,3 +292,4 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
 });
+

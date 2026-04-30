@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -14,35 +14,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../constants/theme';
 import RideMapView from '../components/RideMapView';
+import { createRideBooking, fetchBookedRideSeats } from '../lib/api';
 
 const SEAT_LAYOUT = [
   { id: 's1', label: 'Front', position: 'front' },
   { id: 's2', label: 'Rear Left', position: 'rear-left' },
-  { id: 's3', label: 'Rear Mid', position: 'rear-mid', taken: true },
+  { id: 's3', label: 'Rear Mid', position: 'rear-mid' },
   { id: 's4', label: 'Rear Right', position: 'rear-right' },
-];
-
-const REVIEWS = [
-  {
-    id: 'rv1',
-    name: 'Priya R.',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/dd3f4905a046bdbdf2e67f0d5c6970a2042ea866.jpg',
-    text: 'Super smooth ride, great conversation. Always on time!',
-    rating: 5,
-  },
-  {
-    id: 'rv2',
-    name: 'Sundar P.',
-    avatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/508e1eac784cd2ff946c6961f1250c54fb0960df.jpg',
-    text: 'Safe driver, comfortable car and very punctual.',
-    rating: 5,
-  },
 ];
 
 export default function RideBookingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{
+    rideId: string;
     driverName: string;
     driverAvatar: string;
     driverRating: string;
@@ -54,38 +39,72 @@ export default function RideBookingScreen() {
     co2Saving: string;
     fare: string;
     seatsLeft: string;
+    vehicleName: string;
+    vehicleNumber: string;
   }>();
 
   const {
-    driverName = 'Meera K.',
-    driverAvatar = 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/d06be186ecd39782b938b9795f54c3372c152d1d.jpg',
-    driverRating = '4.9',
-    driverRides = '120',
-    departure = 'Koramangala 4th Block',
-    arrival = 'Electronic City Phase 1',
-    departureTime = '08:45 AM',
-    arrivalTime = '09:45 AM',
-    co2Saving = '2.4',
-    fare = '120',
-    seatsLeft = '2',
+    rideId,
+    driverName = 'Driver',
+    driverAvatar = '',
+    driverRating = '0.0',
+    driverRides = '0',
+    departure = '',
+    arrival = '',
+    departureTime = '',
+    arrivalTime = '',
+    co2Saving = '0',
+    fare = '0',
+    vehicleName = '',
+    vehicleNumber = '',
   } = params;
 
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [bookedSeats, setBookedSeats] = useState<Set<string>>(new Set());
+  const [invoice, setInvoice] = useState<{ id: string; createdAt: string; seatLabel: string } | null>(null);
 
   const baseFare = parseInt(fare, 10);
   const ecoOffset = Math.round(baseFare * 0.05);
   const totalFare = baseFare - ecoOffset;
+  const availableSeats = useMemo(
+    () => Math.max(0, SEAT_LAYOUT.length - bookedSeats.size),
+    [bookedSeats]
+  );
 
-  function handleConfirm() {
+  useEffect(() => {
+    if (!rideId) return;
+
+    fetchBookedRideSeats(rideId)
+      .then(setBookedSeats)
+      .catch((error) => {
+        Alert.alert('Could not load seats', error instanceof Error ? error.message : 'Please try again.');
+      });
+  }, [rideId]);
+
+  async function handleConfirm() {
     if (!selectedSeat) {
       Alert.alert('Select a Seat', 'Please choose your preferred seat before confirming.');
       return;
     }
-    setConfirmed(true);
-    setTimeout(() => {
-      router.back();
-    }, 1800);
+
+    if (!rideId) {
+      Alert.alert('Missing ride details', 'Please go back and select the ride again.');
+      return;
+    }
+
+    try {
+      const seatLabel = SEAT_LAYOUT.find((seat) => seat.id === selectedSeat)?.label ?? selectedSeat;
+      const booking = await createRideBooking({ rideId, seatLabel, farePaid: totalFare });
+      setInvoice({
+        id: booking.id,
+        createdAt: booking.created_at,
+        seatLabel,
+      });
+      setConfirmed(true);
+    } catch (error) {
+      Alert.alert('Booking failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   }
 
   if (confirmed) {
@@ -98,16 +117,46 @@ export default function RideBookingScreen() {
           end={{ x: 1, y: 1 }}
         />
         <View style={styles.successContent}>
-          <View style={styles.successIcon}>
-            <Text style={styles.successEmoji}>🎉</Text>
-          </View>
-          <Text style={styles.successTitle}>{"You're in!"}</Text>
+          <Text style={styles.successTitle}>Invoice</Text>
           <Text style={styles.successDesc}>
-            {`Seat confirmed with ${driverName}.\nYou saved ${co2Saving}kg of CO2 today.`}
+            {`Seat confirmed with ${driverName}.`}
           </Text>
-          <View style={styles.successBadge}>
-            <Text style={styles.successBadgeText}>🌿  Eco-Hero +{Math.round(parseFloat(co2Saving) * 5)} pts</Text>
+          <View style={styles.invoiceCard}>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceKey}>Invoice ID</Text>
+              <Text style={styles.invoiceValue}>{invoice?.id.slice(0, 8).toUpperCase()}</Text>
+            </View>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceKey}>Route</Text>
+              <Text style={styles.invoiceValue}>{departure} to {arrival}</Text>
+            </View>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceKey}>Seat</Text>
+              <Text style={styles.invoiceValue}>{invoice?.seatLabel}</Text>
+            </View>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceKey}>Base fare</Text>
+              <Text style={styles.invoiceValue}>₹{baseFare}</Text>
+            </View>
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceKey}>Eco offset</Text>
+              <Text style={styles.invoiceValue}>-₹{ecoOffset}</Text>
+            </View>
+            <View style={styles.invoiceDivider} />
+            <View style={styles.invoiceRow}>
+              <Text style={styles.invoiceTotalKey}>Total</Text>
+              <Text style={styles.invoiceTotalValue}>₹{totalFare}</Text>
+            </View>
+            <Text style={styles.invoiceDate}>
+              {invoice?.createdAt ? new Date(invoice.createdAt).toLocaleString() : ''}
+            </Text>
           </View>
+          <View style={styles.successBadge}>
+            <Text style={styles.successBadgeText}>CO2 saved: {co2Saving} kg</Text>
+          </View>
+          <Pressable style={styles.invoiceDoneBtn} onPress={() => router.back()}>
+            <Text style={styles.invoiceDoneText}>Done</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -137,12 +186,18 @@ export default function RideBookingScreen() {
         <View style={styles.driverCard}>
           <View style={styles.driverCardTop}>
             <View style={styles.driverAvatarWrap}>
-              <Image
-                source={{ uri: driverAvatar }}
-                style={styles.driverAvatarLg}
-                contentFit="cover"
-                transition={200}
-              />
+              {driverAvatar ? (
+                <Image
+                  source={{ uri: driverAvatar }}
+                  style={styles.driverAvatarLg}
+                  contentFit="cover"
+                  transition={200}
+                />
+              ) : (
+                <View style={[styles.driverAvatarLg, styles.driverAvatarFallback]}>
+                  <Text style={styles.driverAvatarInitial}>{driverName.charAt(0).toUpperCase()}</Text>
+                </View>
+              )}
               <View style={styles.verifiedBadge}>
                 <Text style={styles.verifiedIcon}>✓</Text>
               </View>
@@ -171,11 +226,11 @@ export default function RideBookingScreen() {
           <View style={styles.vehicleRow}>
             <View style={styles.vehicleChip}>
               <Text style={styles.vehicleIcon}>🚗</Text>
-              <Text style={styles.vehicleText}>Honda City · White</Text>
+              <Text style={styles.vehicleText}>{vehicleName || 'Vehicle details pending'}</Text>
             </View>
             <View style={styles.vehicleChip}>
               <Text style={styles.vehicleIcon}>🪪</Text>
-              <Text style={styles.vehicleText}>KA 05 MN 2891</Text>
+              <Text style={styles.vehicleText}>{vehicleNumber || 'Number pending'}</Text>
             </View>
           </View>
         </View>
@@ -219,7 +274,7 @@ export default function RideBookingScreen() {
               </View>
               <View style={[styles.timelineContent, { paddingTop: 0 }]}>
                 <View style={styles.midpointBadge}>
-                  <Text style={styles.midpointText}>📍  HSR Layout · Pickup stop</Text>
+                  <Text style={styles.midpointText}>Pickup stop</Text>
                 </View>
               </View>
             </View>
@@ -243,7 +298,7 @@ export default function RideBookingScreen() {
         {/* Seat Picker */}
         <View style={styles.seatCard}>
           <Text style={styles.cardLabel}>CHOOSE YOUR SEAT</Text>
-          <Text style={styles.seatSubLabel}>{seatsLeft} seats available</Text>
+          <Text style={styles.seatSubLabel}>{availableSeats} seats available</Text>
 
           {/* Car illustration layout */}
           <View style={styles.carLayout}>
@@ -254,50 +309,54 @@ export default function RideBookingScreen() {
                 <Text style={styles.steeringLabel}>Driver</Text>
               </View>
               {/* Front passenger seat */}
-              {SEAT_LAYOUT.filter((s) => s.position === 'front').map((seat) => (
+              {SEAT_LAYOUT.filter((s) => s.position === 'front' && !bookedSeats.has(s.label)).map((seat) => {
+                const isTaken = bookedSeats.has(seat.label);
+                return (
                 <Pressable
                   key={seat.id}
                   style={[
                     styles.seat,
                     selectedSeat === seat.id && styles.seatSelected,
-                    seat.taken && styles.seatTaken,
+                    isTaken && styles.seatTaken,
                   ]}
-                  onPress={() => !seat.taken && setSelectedSeat(seat.id)}
-                  disabled={seat.taken}
+                  onPress={() => !isTaken && setSelectedSeat(seat.id)}
+                  disabled={isTaken}
                 >
-                  <Text style={styles.seatEmoji}>{seat.taken ? '👤' : '🪑'}</Text>
+                  <Text style={styles.seatEmoji}>{isTaken ? 'Taken' : 'Seat'}</Text>
                   <Text style={[
                     styles.seatLabel,
                     selectedSeat === seat.id && { color: Colors.white },
-                    seat.taken && { color: Colors.muted },
-                  ]}>{seat.taken ? 'Taken' : seat.label}</Text>
+                    isTaken && { color: Colors.muted },
+                  ]}>{isTaken ? 'Taken' : seat.label}</Text>
                 </Pressable>
-              ))}
+              )})}
             </View>
 
             <View style={styles.seatDivider} />
 
             {/* Rear row */}
             <View style={styles.rearRow}>
-              {SEAT_LAYOUT.filter((s) => s.position !== 'front').map((seat) => (
+              {SEAT_LAYOUT.filter((s) => s.position !== 'front' && !bookedSeats.has(s.label)).map((seat) => {
+                const isTaken = bookedSeats.has(seat.label);
+                return (
                 <Pressable
                   key={seat.id}
                   style={[
                     styles.seat,
                     selectedSeat === seat.id && styles.seatSelected,
-                    seat.taken && styles.seatTaken,
+                    isTaken && styles.seatTaken,
                   ]}
-                  onPress={() => !seat.taken && setSelectedSeat(seat.id)}
-                  disabled={seat.taken}
+                  onPress={() => !isTaken && setSelectedSeat(seat.id)}
+                  disabled={isTaken}
                 >
-                  <Text style={styles.seatEmoji}>{seat.taken ? '👤' : '🪑'}</Text>
+                  <Text style={styles.seatEmoji}>{isTaken ? 'Taken' : 'Seat'}</Text>
                   <Text style={[
                     styles.seatLabel,
                     selectedSeat === seat.id && { color: Colors.white },
-                    seat.taken && { color: Colors.muted },
-                  ]}>{seat.taken ? 'Taken' : seat.label}</Text>
+                    isTaken && { color: Colors.muted },
+                  ]}>{isTaken ? 'Taken' : seat.label}</Text>
                 </Pressable>
-              ))}
+              )})}
             </View>
           </View>
         </View>
@@ -351,31 +410,6 @@ export default function RideBookingScreen() {
           </View>
         </LinearGradient>
 
-        {/* Neighbor Reviews */}
-        <View style={styles.reviewsSection}>
-          <Text style={styles.cardLabel}>NEIGHBOR REVIEWS</Text>
-          {REVIEWS.map((r) => (
-            <View key={r.id} style={styles.reviewCard}>
-              <Image
-                source={{ uri: r.avatar }}
-                style={styles.reviewAvatar}
-                contentFit="cover"
-                transition={200}
-              />
-              <View style={styles.reviewContent}>
-                <View style={styles.reviewHeader}>
-                  <Text style={styles.reviewName}>{r.name}</Text>
-                  <View style={styles.reviewStars}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Text key={s} style={[styles.reviewStar, { opacity: s <= r.rating ? 1 : 0.25 }]}>★</Text>
-                    ))}
-                  </View>
-                </View>
-                <Text style={styles.reviewText}>{r.text}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
       </ScrollView>
 
       {/* Sticky Confirm Button */}
@@ -456,6 +490,62 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Colors.greenLight,
+  },
+  invoiceCard: {
+    width: '100%',
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    padding: 18,
+    gap: 10,
+  },
+  invoiceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  invoiceKey: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.muted,
+  },
+  invoiceValue: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.dark,
+    textAlign: 'right',
+  },
+  invoiceDivider: {
+    height: 1,
+    backgroundColor: Colors.border,
+  },
+  invoiceTotalKey: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.dark,
+  },
+  invoiceTotalValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  invoiceDate: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.muted,
+    textAlign: 'right',
+  },
+  invoiceDoneBtn: {
+    width: '100%',
+    backgroundColor: Colors.greenLight,
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  invoiceDoneText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.primaryDark,
   },
 
   // ─── Header ──────────────────────────────────────────────────────────────
@@ -541,6 +631,16 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
+  },
+  driverAvatarFallback: {
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverAvatarInitial: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.white,
   },
   verifiedBadge: {
     position: 'absolute',
@@ -968,56 +1068,7 @@ const styles = StyleSheet.create({
   impactLeaf: {
     opacity: 0.8,
   },
-
-  // ─── Reviews ──────────────────────────────────────────────────────────────
-  reviewsSection: {
-    gap: 14,
-  },
-  reviewCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: 'row',
-    gap: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  reviewAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    flexShrink: 0,
-  },
-  reviewContent: {
-    flex: 1,
-    gap: 4,
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  reviewName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.dark,
-  },
-  reviewStars: {
-    flexDirection: 'row',
-    gap: 1,
-  },
-  reviewStar: {
-    fontSize: 12,
-    color: '#f59e0b',
-  },
-  reviewText: {
-    fontSize: 13,
-    fontWeight: '400',
-    color: Colors.darkMid,
-    lineHeight: 19,
-  },
-
-  // ─── Sticky Footer ────────────────────────────────────────────────────────
+  // Sticky Footer ────────────────────────────────────────────────────────
   stickyFooter: {
     position: 'absolute',
     bottom: 0,

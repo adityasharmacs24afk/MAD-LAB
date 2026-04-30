@@ -5,6 +5,7 @@ import { Colors } from '../constants/theme';
 
 export interface ToolItem {
   id: string;
+  ownerId: string;
   name: string;
   brand: string;
   category: string;

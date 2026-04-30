@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
   TextInput,
   FlatList,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,10 +17,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import ToolMapView from '../components/ToolMapView';
 import { Colors } from '../constants/theme';
+import { fetchTools, type ToolItem } from '../lib/api';
 
 // ─── Data ──────────────────────────────────────────────────────────────────
-
-const CATEGORIES = ['All', 'Power Tools', 'Garden', 'Kitchen', 'Cleaning', 'Ladders', 'Sport'];
 
 const CATEGORY_EMOJIS: Record<string, string> = {
   'Power Tools': '🔧',
@@ -29,161 +29,6 @@ const CATEGORY_EMOJIS: Record<string, string> = {
   'Ladders': '🪜',
   'Sport': '🏸',
 };
-
-const TOOLS = [
-  {
-    id: 't1',
-    name: 'Power Drill',
-    brand: 'Bosch GSB 500',
-    category: 'Power Tools',
-    ownerName: 'Rahul K.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/508e1eac784cd2ff946c6961f1250c54fb0960df.jpg',
-    distance: '0.8 km',
-    distanceNum: 0.8,
-    available: true,
-    rating: 4.8,
-    lends: 12,
-    emoji: '🔧',
-    color: '#e8f4ff',
-    accentColor: '#006496',
-    condition: 'Excellent',
-    description: 'High-torque drill with 25 accessories. Great for wall mounting and DIY.',
-    coordinates: { latitude: 12.9124, longitude: 77.6431 },
-  },
-  {
-    id: 't2',
-    name: 'Pressure Washer',
-    brand: 'Karcher K2',
-    category: 'Cleaning',
-    ownerName: 'Ananya R.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/dd3f4905a046bdbdf2e67f0d5c6970a2042ea866.jpg',
-    distance: '1.1 km',
-    distanceNum: 1.1,
-    available: true,
-    rating: 4.9,
-    lends: 8,
-    emoji: '💧',
-    color: '#ecfdf5',
-    accentColor: '#006156',
-    condition: 'Good',
-    description: 'Compact pressure washer, perfect for cars, bikes, and balcony floors.',
-    coordinates: { latitude: 12.9085, longitude: 77.6358 },
-  },
-  {
-    id: 't3',
-    name: 'Aluminium Ladder',
-    brand: '6 ft A-Frame',
-    category: 'Ladders',
-    ownerName: 'Sundar P.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/b117e6a3283d05781cdb00ec910eb9c43edccf2a.jpg',
-    distance: '1.2 km',
-    distanceNum: 1.2,
-    available: false,
-    rating: 4.7,
-    lends: 19,
-    emoji: '🪜',
-    color: '#fef9ec',
-    accentColor: '#92400e',
-    condition: 'Good',
-    description: 'Sturdy 6-foot foldable ladder. Supports up to 120kg. Anti-slip rubber feet.',
-    coordinates: { latitude: 12.9068, longitude: 77.6445 },
-  },
-  {
-    id: 't4',
-    name: 'Lawn Mower',
-    brand: 'Black & Decker',
-    category: 'Garden',
-    ownerName: 'Krishna B.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/e461dea91dc30ecc998b8c51f9d1e2d6d8b72ba2.jpg',
-    distance: '0.5 km',
-    distanceNum: 0.5,
-    available: true,
-    rating: 4.6,
-    lends: 7,
-    emoji: '🌿',
-    color: '#f0fdf4',
-    accentColor: '#366000',
-    condition: 'Excellent',
-    description: 'Electric lawn mower with 30L grass bag. Lightweight and easy to maneuver.',
-    coordinates: { latitude: 12.9148, longitude: 77.6409 },
-  },
-  {
-    id: 't5',
-    name: 'Paint Roller Set',
-    brand: '9-piece Pro Kit',
-    category: 'Power Tools',
-    ownerName: 'Divya S.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/a5a155c18c79b188e905538f4a83210ff81e2593.jpg',
-    distance: '0.3 km',
-    distanceNum: 0.3,
-    available: true,
-    rating: 5.0,
-    lends: 4,
-    emoji: '🖌️',
-    color: '#fdf4ff',
-    accentColor: '#7c3aed',
-    condition: 'Like New',
-    description: 'Professional 9-piece roller kit with trays and extension poles included.',
-    coordinates: { latitude: 12.9128, longitude: 77.6372 },
-  },
-  {
-    id: 't6',
-    name: 'Idli Steamer',
-    brand: 'Butterfly 6L',
-    category: 'Kitchen',
-    ownerName: 'Meera K.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/d06be186ecd39782b938b9795f54c3372c152d1d.jpg',
-    distance: '0.6 km',
-    distanceNum: 0.6,
-    available: true,
-    rating: 4.9,
-    lends: 23,
-    emoji: '🍚',
-    color: '#fff7ed',
-    accentColor: '#c2410c',
-    condition: 'Good',
-    description: 'Large-capacity 6L steamer, perfect for events and housewarming parties.',
-    coordinates: { latitude: 12.9097, longitude: 77.6421 },
-  },
-  {
-    id: 't7',
-    name: 'Badminton Set',
-    brand: 'Yonex 2-racket',
-    category: 'Sport',
-    ownerName: 'Vedant M.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/b117e6a3283d05781cdb00ec910eb9c43edccf2a.jpg',
-    distance: '2.0 km',
-    distanceNum: 2.0,
-    available: true,
-    rating: 4.5,
-    lends: 6,
-    emoji: '🏸',
-    color: '#f0f9ff',
-    accentColor: '#0369a1',
-    condition: 'Good',
-    description: 'Pair of Yonex rackets with 6 shuttlecocks. Great for weekend matches.',
-    coordinates: { latitude: 12.9056, longitude: 77.6312 },
-  },
-  {
-    id: 't8',
-    name: 'Garden Sprayer',
-    brand: 'Manual 5L Pump',
-    category: 'Garden',
-    ownerName: 'Tanushri S.',
-    ownerAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/e461dea91dc30ecc998b8c51f9d1e2d6d8b72ba2.jpg',
-    distance: '1.5 km',
-    distanceNum: 1.5,
-    available: false,
-    rating: 4.3,
-    lends: 10,
-    emoji: '🌱',
-    color: '#f0fdf4',
-    accentColor: '#166534',
-    condition: 'Good',
-    description: 'Manual 5L pump sprayer. Ideal for pesticide or fertilizer application.',
-    coordinates: { latitude: 12.9074, longitude: 77.6497 },
-  },
-];
 
 type ViewMode = 'list' | 'map';
 
@@ -196,9 +41,35 @@ export default function ToolShareScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showAvailableOnly, setShowAvailableOnly] = useState(false);
   const [selectedMapTool, setSelectedMapTool] = useState<string | null>(null);
+  const [tools, setTools] = useState<ToolItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+
+    fetchTools()
+      .then((rows) => {
+        if (mounted) setTools(rows);
+      })
+      .catch((error) => {
+        Alert.alert('Could not load tools', error instanceof Error ? error.message : 'Please try again.');
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    const dynamic = Array.from(new Set(tools.map((tool) => tool.category).filter(Boolean)));
+    return ['All', ...dynamic];
+  }, [tools]);
 
   const filteredTools = useMemo(() => {
-    return TOOLS.filter((tool) => {
+    return tools.filter((tool) => {
       const matchesCategory = selectedCategory === 'All' || tool.category === selectedCategory;
       const matchesSearch =
         searchQuery.trim() === '' ||
@@ -208,15 +79,16 @@ export default function ToolShareScreen() {
       const matchesAvailability = showAvailableOnly ? tool.available : true;
       return matchesCategory && matchesSearch && matchesAvailability;
     });
-  }, [selectedCategory, searchQuery, showAvailableOnly]);
+  }, [tools, selectedCategory, searchQuery, showAvailableOnly]);
 
-  const availableCount = TOOLS.filter((t) => t.available).length;
+  const availableCount = tools.filter((t) => t.available).length;
 
-  function handleRequestBorrow(tool: (typeof TOOLS)[0]) {
+  function handleRequestBorrow(tool: ToolItem) {
     router.push({
       pathname: '/tool-request',
       params: {
         toolId: tool.id,
+        ownerId: tool.ownerId,
         toolName: tool.name,
         toolBrand: tool.brand,
         toolEmoji: tool.emoji,
@@ -233,7 +105,7 @@ export default function ToolShareScreen() {
     });
   }
 
-  const renderToolCard = ({ item: tool }: { item: (typeof TOOLS)[0] }) => (
+  const renderToolCard = ({ item: tool }: { item: ToolItem }) => (
     <Pressable
       style={({ pressed }) => [
         styles.toolCard,
@@ -366,7 +238,7 @@ export default function ToolShareScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryBarContent}
         >
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <Pressable
               key={cat}
               style={[
@@ -418,7 +290,7 @@ export default function ToolShareScreen() {
           {/* Results Label */}
           <View style={styles.resultsLabelWrap}>
             <Text style={styles.resultsLabel}>
-              {filteredTools.length} tool{filteredTools.length !== 1 ? 's' : ''} nearby
+                {loading ? 'Loading tools...' : `${filteredTools.length} tool${filteredTools.length !== 1 ? 's' : ''} nearby`}
               {selectedCategory !== 'All' ? ` · ${selectedCategory}` : ''}
             </Text>
             <Pressable
@@ -443,9 +315,9 @@ export default function ToolShareScreen() {
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyEmoji}>🔍</Text>
-                <Text style={styles.emptyTitle}>No tools found</Text>
+                <Text style={styles.emptyTitle}>{loading ? 'Loading tools' : 'No tools found'}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Try a different category or search term
+                  {loading ? 'Fetching tools from Supabase' : 'Try a different category or search term'}
                 </Text>
               </View>
             }
@@ -879,3 +751,4 @@ const styles = StyleSheet.create({
   },
 
 });
+

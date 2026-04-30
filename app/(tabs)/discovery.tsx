@@ -1,22 +1,50 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   Pressable,
   Platform,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Spacing, Radius, FontSize } from '../../constants/theme';
+import { Colors } from '../../constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { fetchRides, type RideItem } from '../../lib/api';
+import CreateShareModal from '../../components/CreateShareModal';
 
 export default function DiscoveryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [rides, setRides] = useState<RideItem[]>([]);
+  const [loadingRides, setLoadingRides] = useState(true);
+  const [createVisible, setCreateVisible] = useState(false);
+
+  const loadRides = React.useCallback(async () => {
+    setLoadingRides(true);
+    const rows = await fetchRides();
+    setRides(rows);
+    setLoadingRides(false);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    loadRides()
+      .then(() => {
+        if (!mounted) return;
+      })
+      .catch((error) => {
+        Alert.alert('Could not load rides', error instanceof Error ? error.message : 'Please try again.');
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [loadRides]);
 
   return (
     <View style={styles.container}>
@@ -76,14 +104,14 @@ export default function DiscoveryScreen() {
 
           <View style={styles.routeRow}>
             <View style={[styles.routeDot, { backgroundColor: Colors.primary }]} />
-            <Text style={styles.routeStop}>Koramangala 4th Block</Text>
+            <Text style={styles.routeStop}>{rides[0]?.departure ?? 'No departure selected'}</Text>
           </View>
 
           <View style={styles.verticalLine} />
 
           <View style={styles.routeRow}>
             <View style={[styles.routeDot, { backgroundColor: Colors.blueMid }]} />
-            <Text style={styles.routeStop}>Electronic City Phase 1</Text>
+            <Text style={styles.routeStop}>{rides[0]?.arrival ?? 'No arrival selected'}</Text>
           </View>
         </View>
 
@@ -94,210 +122,99 @@ export default function DiscoveryScreen() {
             style={{ width: 27, height: 30, alignSelf: 'center' }}
             contentFit="contain"
           />
-          <Text style={styles.dateText}>Today</Text>
-          <Text style={styles.dateSubText}>Oct 24, 08:30 AM</Text>
+          <Text style={styles.dateText}>{rides[0] ? 'Next ride' : 'No rides yet'}</Text>
+          <Text style={styles.dateSubText}>{rides[0]?.departureTime ?? 'Create a Co-Ride to show it here'}</Text>
         </View>
 
         {/* Nearby Pools Section */}
         <View style={styles.poolSection}>
           <View style={styles.poolHeader}>
             <Text style={styles.poolTitle}>Nearby Pools</Text>
-            <Text style={styles.poolCount}>12 Available</Text>
+            <Text style={styles.poolCount}>{loadingRides ? 'Loading' : `${rides.length} Available`}</Text>
           </View>
+          {rides.map((ride) => (
+            <View key={ride.id} style={[styles.rideCard, { backgroundColor: Colors.white }]}>
+              <View style={styles.rideTop}>
+                <View style={styles.driverInfo}>
+                  <View style={styles.driverAvatarWrap}>
+                    <Image
+                      source={{ uri: ride.driverAvatar }}
+                      style={styles.driverAvatar}
+                      contentFit="cover"
+                    />
+                  </View>
+                  <View>
+                    <Text style={styles.driverName}>{ride.driverName}</Text>
+                    <View style={styles.ratingRow}>
+                      <Text style={styles.ratingText}>? {ride.driverRating} � {ride.driverRides} rides</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={styles.co2Badge}>
+                  <Text style={styles.co2Text}>-{ride.co2Saving}kg CO2</Text>
+                </View>
+              </View>
 
-          {/* Ride Card 1 */}
-          <View style={[styles.rideCard, { backgroundColor: Colors.white }]}>
-            {/* Driver info */}
-            <View style={styles.rideTop}>
-              <View style={styles.driverInfo}>
-                <View style={styles.driverAvatarWrap}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/d06be186ecd39782b938b9795f54c3372c152d1d.jpg' }}
-                    style={styles.driverAvatar}
-                    contentFit="cover"
+              <View style={styles.routeDetail}>
+                <View style={styles.routeVertical}>
+                  <LinearGradient
+                    colors={['#006156', '#006496']}
+                    style={styles.verticalGradLine}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0, y: 1 }}
                   />
                 </View>
-                <View>
-                  <Text style={styles.driverName}>Meera K.</Text>
-                  <View style={styles.ratingRow}>
-                    <Image
-                      source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:204.png' }}
-                      style={{ width: 11.7, height: 11.1 }}
-                      contentFit="contain"
-                    />
-                    <Text style={styles.ratingText}>4.9 • 120 rides</Text>
+                <View style={styles.routeStops}>
+                  <View style={styles.stopRow}>
+                    <Text style={styles.stopLabel}>Departure</Text>
+                    <Text style={styles.stopValue}>{ride.departureTime} � {ride.departure}</Text>
+                  </View>
+                  <View style={styles.stopDivider} />
+                  <View style={styles.stopRow}>
+                    <Text style={styles.stopLabel}>Arrival</Text>
+                    <Text style={styles.stopValue}>{ride.arrivalTime} � {ride.arrival}</Text>
                   </View>
                 </View>
               </View>
-              <View style={styles.co2Badge}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:209.png' }}
-                  style={{ width: 9.9, height: 9.9 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.co2Text}>-2.4kg CO2</Text>
+
+              <View style={styles.rideBottom}>
+                <View style={styles.seatsRow}>
+                  <Text style={styles.seatsText}>{ride.seatsLeft} seats left</Text>
+                </View>
+                <Pressable
+                  style={[styles.joinBtn, { backgroundColor: Colors.primary }]}
+                  onPress={() => router.push({
+                    pathname: '/ride-booking',
+                    params: {
+                      rideId: ride.id,
+                      driverName: ride.driverName,
+                      driverAvatar: ride.driverAvatar,
+                      driverRating: ride.driverRating,
+                      driverRides: ride.driverRides,
+                      departure: ride.departure,
+                      arrival: ride.arrival,
+                      departureTime: ride.departureTime,
+                      arrivalTime: ride.arrivalTime,
+                      co2Saving: ride.co2Saving,
+                      fare: ride.fare,
+                      seatsLeft: ride.seatsLeft,
+                      vehicleName: ride.vehicleName,
+                      vehicleNumber: ride.vehicleNumber,
+                    },
+                  })}
+                >
+                  <Text style={[styles.joinBtnText, { color: Colors.white }]}>Join Pool</Text>
+                </Pressable>
               </View>
             </View>
+          ))}
 
-            {/* Route detail */}
-            <View style={styles.routeDetail}>
-              <View style={styles.routeVertical}>
-                <LinearGradient
-                  colors={['#006156', '#006496']}
-                  style={styles.verticalGradLine}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                />
-              </View>
-              <View style={styles.routeStops}>
-                <View style={styles.stopRow}>
-                  <Text style={styles.stopLabel}>Departure</Text>
-                  <Text style={styles.stopValue}>08:45 AM • Koramangala</Text>
-                </View>
-                <View style={styles.stopDivider} />
-                <View style={styles.stopRow}>
-                  <Text style={styles.stopLabel}>Arrival</Text>
-                  <Text style={styles.stopValue}>09:45 AM • Electronic City</Text>
-                </View>
-              </View>
+          {!loadingRides && rides.length === 0 ? (
+            <View style={[styles.rideCard, { backgroundColor: Colors.white }]}> 
+              <Text style={styles.driverName}>No rides available</Text>
+              <Text style={styles.heroDesc}>Add rows to the rides table and they will appear here.</Text>
             </View>
-
-            {/* Bottom row */}
-            <View style={styles.rideBottom}>
-              <View style={styles.avatarStack}>
-                <View style={[styles.miniAvatar, { backgroundColor: '#7fc5fd' }]}>
-                  <Text style={[styles.miniAvatarText, { color: '#00517b' }]}>AN</Text>
-                </View>
-                <View style={[styles.miniAvatar, { backgroundColor: '#497b09', marginLeft: -8 }]}>
-                  <Text style={[styles.miniAvatarText, { color: '#d5ffa7' }]}>MK</Text>
-                </View>
-                <View style={[styles.miniAvatar, { backgroundColor: Colors.avatarBg, marginLeft: -8 }]}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:233.png' }}
-                    style={{ width: 9.3, height: 9.3 }}
-                    contentFit="contain"
-                  />
-                </View>
-                <View style={[styles.miniAvatar, { backgroundColor: Colors.avatarBg, marginLeft: -8 }]}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:237.png' }}
-                    style={{ width: 9.3, height: 9.3 }}
-                    contentFit="contain"
-                  />
-                </View>
-              </View>
-              <Pressable
-                style={[styles.joinBtn, { backgroundColor: Colors.primary }]}
-                onPress={() => router.push({
-                  pathname: '/ride-booking',
-                  params: {
-                    driverName: 'Meera K.',
-                    driverAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/d06be186ecd39782b938b9795f54c3372c152d1d.jpg',
-                    driverRating: '4.9',
-                    driverRides: '120',
-                    departure: 'Koramangala 4th Block',
-                    arrival: 'Electronic City Phase 1',
-                    departureTime: '08:45 AM',
-                    arrivalTime: '09:45 AM',
-                    co2Saving: '2.4',
-                    fare: '120',
-                    seatsLeft: '3',
-                  },
-                })}
-              >
-                <Text style={[styles.joinBtnText, { color: Colors.white }]}>Join Pool</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Ride Card 2 */}
-          <View style={[styles.rideCard, { backgroundColor: Colors.surfaceAlt }]}>
-            <View style={styles.rideTop}>
-              <View style={styles.driverInfo}>
-                <View style={styles.driverAvatarWrap}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/a5a155c18c79b188e905538f4a83210ff81e2593.jpg' }}
-                    style={styles.driverAvatar}
-                    contentFit="cover"
-                  />
-                </View>
-                <View>
-                  <Text style={styles.driverName}>Alok GS.</Text>
-                  <View style={styles.ratingRow}>
-                    <Image
-                      source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:250.png' }}
-                      style={{ width: 11.7, height: 11.1 }}
-                      contentFit="contain"
-                    />
-                    <Text style={styles.ratingText}>4.8 • 42 rides</Text>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.co2Badge}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:255.png' }}
-                  style={{ width: 9.9, height: 9.9 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.co2Text}>-1.8kg CO2</Text>
-              </View>
-            </View>
-
-            <View style={styles.routeDetail}>
-              <View style={styles.routeVertical}>
-                <LinearGradient
-                  colors={['#006156', '#006496']}
-                  style={styles.verticalGradLine}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                />
-              </View>
-              <View style={styles.routeStops}>
-                <View style={styles.stopRow}>
-                  <Text style={styles.stopLabel}>Departure</Text>
-                  <Text style={styles.stopValue}>3:10 PM • Shivamogga</Text>
-                </View>
-                <View style={styles.stopDivider} />
-                <View style={styles.stopRow}>
-                  <Text style={styles.stopLabel}>Arrival</Text>
-                  <Text style={styles.stopValue}>10:15 AM • Electronic City</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.rideBottom}>
-              <View style={styles.seatsRow}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:272.png' }}
-                  style={{ width: 12, height: 20 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.seatsText}>3 seats left</Text>
-              </View>
-              <Pressable
-                style={[styles.joinBtn, { backgroundColor: Colors.blueLight }]}
-                onPress={() => router.push({
-                  pathname: '/ride-booking',
-                  params: {
-                    driverName: 'Alok GS.',
-                    driverAvatar: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/a5a155c18c79b188e905538f4a83210ff81e2593.jpg',
-                    driverRating: '4.8',
-                    driverRides: '42',
-                    departure: 'Shivamogga',
-                    arrival: 'Electronic City Phase 1',
-                    departureTime: '3:10 PM',
-                    arrivalTime: '10:15 AM',
-                    co2Saving: '1.8',
-                    fare: '95',
-                    seatsLeft: '3',
-                  },
-                })}
-              >
-                <Text style={[styles.joinBtnText, { color: '#00517b' }]}>Join Pool</Text>
-              </Pressable>
-            </View>
-          </View>
-
+          ) : null}
           {/* Eco Impact Card */}
           <LinearGradient
             colors={['#366000', '#497b09']}
@@ -313,10 +230,10 @@ export default function DiscoveryScreen() {
               />
             </View>
             <Text style={styles.ecoTitle}>
-              {'Better for\nBengaluru,\nlighter on your\nwallet.'}
+              {'Share a ride,\nreduce costs,\nand cut emissions.'}
             </Text>
             <Text style={styles.ecoDesc}>
-              {'Our community saved\n420kg of CO2 this week alone.'}
+              {'Savings update from\nlive community rides.'}
             </Text>
             <View style={styles.ecoBtn}>
               <Text style={styles.ecoBtnText}>View My Impact</Text>
@@ -331,13 +248,19 @@ export default function DiscoveryScreen() {
       </ScrollView>
 
       {/* FAB */}
-      <Pressable style={[styles.fab, { bottom: insets.bottom + 90 }]}>
+      <Pressable style={[styles.fab, { bottom: insets.bottom + 90 }]} onPress={() => setCreateVisible(true)}>
         <Image
           source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:293.png' }}
           style={{ width: 17.5, height: 17.5 }}
           contentFit="contain"
         />
       </Pressable>
+
+      <CreateShareModal
+        visible={createVisible}
+        onClose={() => setCreateVisible(false)}
+        onCreated={loadRides}
+      />
     </View>
   );
 }
@@ -742,3 +665,4 @@ const styles = StyleSheet.create({
     }),
   },
 });
+

@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../constants/theme';
+import { createToolRequest } from '../lib/api';
 
 // ─── Date helpers ─────────────────────────────────────────────────────────
 
@@ -50,6 +51,7 @@ export default function ToolRequestScreen() {
 
   const params = useLocalSearchParams<{
     toolId: string;
+    ownerId: string;
     toolName: string;
     toolBrand: string;
     toolEmoji: string;
@@ -65,6 +67,8 @@ export default function ToolRequestScreen() {
   }>();
 
   const {
+    toolId,
+    ownerId,
     toolName = 'Power Drill',
     toolBrand = 'Bosch GSB 500',
     toolEmoji = '🔧',
@@ -72,8 +76,8 @@ export default function ToolRequestScreen() {
     toolAccentColor = '#006496',
     toolCondition = 'Excellent',
     toolDescription = 'High-torque drill with 25 accessories.',
-    ownerName = 'Rahul K.',
-    ownerAvatar = 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/508e1eac784cd2ff946c6961f1250c54fb0960df.jpg',
+    ownerName = 'Owner',
+    ownerAvatar = '',
     ownerRating = '4.8',
     ownerLends = '12',
     distance = '0.8 km',
@@ -87,15 +91,35 @@ export default function ToolRequestScreen() {
   const selectedDateObj = DATES.find((d) => d.key === selectedDate);
   const selectedDurationObj = DURATIONS.find((d) => d.id === selectedDuration);
 
-  function handleRequest() {
+  async function handleRequest() {
     if (!message.trim()) {
       Alert.alert('Add a message', 'Please introduce yourself and explain how you plan to use the tool.');
       return;
     }
-    setConfirmed(true);
-    setTimeout(() => {
-      router.back();
-    }, 2200);
+
+    if (!toolId || !ownerId) {
+      Alert.alert('Missing tool details', 'Please go back and select the tool again.');
+      return;
+    }
+
+    const pickupDate = new Date();
+    pickupDate.setDate(pickupDate.getDate() + Number(selectedDate));
+
+    try {
+      await createToolRequest({
+        toolId,
+        ownerId,
+        pickupDate: pickupDate.toISOString().slice(0, 10),
+        duration: selectedDurationObj?.label ?? selectedDuration,
+        message: message.trim(),
+      });
+      setConfirmed(true);
+      setTimeout(() => {
+        router.back();
+      }, 2200);
+    } catch (error) {
+      Alert.alert('Request failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   }
 
   if (confirmed) {

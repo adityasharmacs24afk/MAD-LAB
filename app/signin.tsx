@@ -1,11 +1,19 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import SignIn from '../components/SignIn';
+import { signInWithEmail } from '../lib/api';
 
 const SignInScreen = () => {
-  const handleSignIn = (email: string, password: string) => {
-    // TODO: Implement sign in logic
-    console.log('Sign in:', email, password);
+  const router = useRouter();
+
+  const handleSignIn = async (email: string, password: string) => {
+    try {
+      await signInWithEmail(email.trim(), password);
+      router.replace('/(tabs)');
+    } catch (error) {
+      Alert.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   };
 
   return (

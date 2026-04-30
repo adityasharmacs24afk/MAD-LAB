@@ -1,19 +1,40 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   Pressable,
   Platform,
+  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/theme';
+import { getCurrentImpact, getCurrentProfile, profileDisplayName, type Profile } from '../../lib/api';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [impact, setImpact] = useState<any>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    Promise.all([getCurrentProfile(), getCurrentImpact()])
+      .then(([profileRow, impactRow]) => {
+        if (!mounted) return;
+        setProfile(profileRow);
+        setImpact(impactRow);
+      })
+      .catch((error) => {
+        Alert.alert('Could not load profile', error instanceof Error ? error.message : 'Please try again.');
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -22,7 +43,7 @@ export default function ProfileScreen() {
         <View style={styles.headerLeft}>
           <View style={styles.avatarBorder}>
             <Image
-              source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/ed08e0b3e6e6d486cb6f96c1b19a83922e1a83e0.jpg' }}
+              source={{ uri: profile?.avatar_url || 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/ed08e0b3e6e6d486cb6f96c1b19a83922e1a83e0.jpg' }}
               style={styles.avatarImg}
               contentFit="cover"
             />
@@ -48,9 +69,9 @@ export default function ProfileScreen() {
           <View style={[styles.memberBadge]}>
             <Text style={styles.memberBadgeText}>Community Member</Text>
           </View>
-          <Text style={styles.profileName}>Aditya Paradkar</Text>
+          <Text style={styles.profileName}>{profileDisplayName(profile)}</Text>
           <Text style={styles.profileBio}>
-            {'Building a greener, more connected HSR\nLayout since 2022.'}
+            {profile?.bio ?? profile?.location ?? 'Building a greener, more connected neighborhood.'}
           </Text>
         </View>
 
@@ -68,7 +89,7 @@ export default function ProfileScreen() {
               <Text style={styles.carbonLabel}>Carbon Saved</Text>
             </View>
             <View style={styles.carbonNumber}>
-              <Text style={styles.carbonValue}>142</Text>
+              <Text style={styles.carbonValue}>{Math.round(Number(impact?.carbon_saved ?? profile?.carbon_saved ?? 0))}</Text>
               <Text style={styles.carbonUnit}>kg</Text>
             </View>
           </View>
@@ -81,7 +102,7 @@ export default function ProfileScreen() {
               contentFit="contain"
             />
             <Text style={styles.sharesLabel}>Shares</Text>
-            <Text style={styles.sharesValue}>28</Text>
+            <Text style={styles.sharesValue}>{Number(impact?.tools_shared ?? profile?.shares_count ?? 0)}</Text>
             <Text style={styles.sharesSubLabel}>Total contributions</Text>
           </View>
 
@@ -97,136 +118,18 @@ export default function ProfileScreen() {
             <View style={styles.trustContent}>
               <Text style={styles.trustTitle}>Trusted Neighbor</Text>
               <Text style={styles.trustDesc}>
-                {'98% positive feedback from 14\nlocal households.'}
+                {`${profile?.rating ?? 0} rating from local households.`}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Active Shares */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Active Shares</Text>
-            <Text style={styles.inProgressLabel}>In Progress</Text>
-          </View>
-
+          <Text style={styles.sectionTitle}>Your Activity</Text>
           <View style={styles.activeCard}>
-            <View style={styles.activeCardTop}>
-              <View style={styles.activeLeft}>
-                <View style={styles.rideIconWrap}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:371.png' }}
-                    style={{ width: 18, height: 16 }}
-                    contentFit="contain"
-                  />
-                </View>
-                <View style={styles.activeInfo}>
-                  <Text style={styles.activeTitle}>Carpool to Whitefield</Text>
-                  <Text style={styles.activeSubtitle}>{'With Vedant M • Today,\n8:30 AM'}</Text>
-                </View>
-              </View>
-              <View style={styles.confirmedBadge}>
-                <Text style={styles.confirmedText}>Confirmed</Text>
-              </View>
-            </View>
-
-            <View style={styles.activeBottom}>
-              <Image
-                source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:381.png' }}
-                style={{ width: 9.3, height: 11.7 }}
-                contentFit="contain"
-              />
-              <Text style={styles.pickupText}>Pickup: HSR 27th Main Junction</Text>
-            </View>
+            <Text style={styles.activeTitle}>No local records to show here yet</Text>
+            <Text style={styles.activeSubtitle}>Created rides, shared items, event activity, and bookings are stored in Supabase and appear across the app.</Text>
           </View>
-        </View>
-
-        {/* Community History */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Community History</Text>
-
-          <View style={styles.historyList}>
-            {/* History 1 */}
-            <View style={styles.historyItem}>
-              <View style={[styles.historyIcon, { backgroundColor: 'rgba(73,123,9,0.2)' }]}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:392.png' }}
-                  style={{ width: 16.7, height: 15 }}
-                  contentFit="contain"
-                />
-              </View>
-              <View style={styles.historyContent}>
-                <View style={styles.historyHeader}>
-                  <Text style={styles.historyTitle}>Shared an Idli Cooker</Text>
-                  <Text style={styles.historyDate}>Oct 12</Text>
-                </View>
-                <Text style={styles.historyDesc}>
-                  {'Lent extra-large steamer to the Hegde\nfamily for their housewarming.'}
-                </Text>
-                <View style={styles.historyBadge}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:401.png' }}
-                    style={{ width: 11.7, height: 11.1 }}
-                    contentFit="contain"
-                  />
-                  <Text style={[styles.historyBadgeText, { color: '#497b09' }]}>Kindness +5</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* History 2 */}
-            <View style={styles.historyItem}>
-              <View style={[styles.historyIcon, { backgroundColor: 'rgba(127,197,253,0.2)' }]}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:408.png' }}
-                  style={{ width: 16.7, height: 13.3 }}
-                  contentFit="contain"
-                />
-              </View>
-              <View style={styles.historyContent}>
-                <View style={styles.historyHeader}>
-                  <Text style={styles.historyTitle}>Carpool to Indiranagar</Text>
-                  <Text style={styles.historyDate}>Oct 08</Text>
-                </View>
-                <Text style={styles.historyDesc}>
-                  {'Saved 3 cars on the road by sharing a ride\nduring peak hours.'}
-                </Text>
-                <View style={styles.historyBadge}>
-                  <Image
-                    source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:417.png' }}
-                    style={{ width: 9.3, height: 9.3 }}
-                    contentFit="contain"
-                  />
-                  <Text style={[styles.historyBadgeText, { color: Colors.primaryLight }]}>Eco-Hero +12</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* History 3 - dimmed */}
-            <View style={[styles.historyItem, { opacity: 0.7 }]}>
-              <View style={[styles.historyIcon, { backgroundColor: Colors.inputBg }]}>
-                <Image
-                  source={{ uri: 'https://cdn-ai.onspace.ai/onspace/figma/cxM1apJc3lTLRH6lpdyuWA/1:424.png' }}
-                  style={{ width: 17.5, height: 17.1 }}
-                  contentFit="contain"
-                />
-              </View>
-              <View style={styles.historyContent}>
-                <View style={styles.historyHeader}>
-                  <Text style={styles.historyTitle}>Plant Nursery Exchange</Text>
-                  <Text style={styles.historyDate}>Sep 30</Text>
-                </View>
-                <Text style={styles.historyDesc}>
-                  {'Shared Aloe Vera saplings with apartment\nresidents in BMSCE.'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* View Archive Button */}
-          <Pressable style={styles.archiveBtn}>
-            <Text style={styles.archiveBtnText}>View Full Archive</Text>
-          </Pressable>
         </View>
       </ScrollView>
     </View>

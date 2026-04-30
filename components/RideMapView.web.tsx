@@ -34,20 +34,6 @@ export default function RideMapView({ departure, arrival, departureTime, arrival
             </View>
           </View>
         </View>
-
-        {/* HSR Layout midpoint */}
-        <View style={styles.stopRow}>
-          <View style={styles.dotCol}>
-            <View style={[styles.dot, { backgroundColor: '#f59e0b', width: 8, height: 8, borderRadius: 4, marginLeft: 2 }]} />
-            <View style={styles.connector} />
-          </View>
-          <View style={styles.stopInfo}>
-            <View style={styles.midpointBadge}>
-              <Text style={styles.midpointText}>📍  HSR Layout · Pickup stop</Text>
-            </View>
-          </View>
-        </View>
-
         {/* Arrival */}
         <View style={[styles.stopRow, { marginBottom: 0 }]}>
           <View style={styles.dotCol}>
@@ -64,7 +50,7 @@ export default function RideMapView({ departure, arrival, departureTime, arrival
 
       {/* Distance badge */}
       <View style={styles.distanceBadge}>
-        <Text style={styles.distanceText}>~35 km  ·  ~60 min</Text>
+        <Text style={styles.distanceText}>Route overview</Text>
       </View>
     </View>
   );

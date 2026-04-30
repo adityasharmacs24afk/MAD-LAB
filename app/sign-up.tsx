@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Pressable,
   TextInput,
   Alert,
 } from 'react-native';
@@ -13,6 +12,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors, Spacing, Radius, FontSize } from '../constants/theme';
+import { signUpWithEmail } from '../lib/api';
 
 export default function SignUpScreen() {
   const insets = useSafeAreaInsets();
@@ -22,13 +22,33 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handleSignUp = () => {
+  const handleSignUp = async () => {
+    if (!name.trim() || !email.trim() || !password.trim()) {
+      Alert.alert('Missing details', 'Please fill in all fields.');
+      return;
+    }
+
     if (password !== confirmPassword) {
       Alert.alert('Error', 'Passwords do not match');
       return;
     }
-    // TODO: Implement sign up logic
-    router.replace('/(tabs)');
+
+    try {
+      const data = await signUpWithEmail(name.trim(), email.trim(), password);
+
+      if (!data.session) {
+        Alert.alert(
+          'Confirm your email',
+          'Your account was created. Please verify your email, then sign in.'
+        );
+        router.replace('/sign-in');
+        return;
+      }
+
+      router.replace('/(tabs)');
+    } catch (error) {
+      Alert.alert('Sign up failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   };
 
   const handleSignIn = () => {

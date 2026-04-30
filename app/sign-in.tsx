@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Pressable,
   TextInput,
   Alert,
 } from 'react-native';
@@ -13,6 +12,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Colors, Spacing, Radius, FontSize } from '../constants/theme';
+import { signInWithEmail } from '../lib/api';
 
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
@@ -20,9 +20,18 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSignIn = () => {
-    // TODO: Implement sign in logic
-    router.replace('/(tabs)');
+  const handleSignIn = async () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('Missing details', 'Please enter your email and password.');
+      return;
+    }
+
+    try {
+      await signInWithEmail(email.trim(), password);
+      router.replace('/(tabs)');
+    } catch (error) {
+      Alert.alert('Sign in failed', error instanceof Error ? error.message : 'Please try again.');
+    }
   };
 
   const handleSignUp = () => {
